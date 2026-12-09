@@ -70,8 +70,6 @@ onClick={() => setSidebarOpen(false)}
     className={`admin-sidebar ${sidebarOpen ? 'admin-sidebar-open' : ''}`}
   >
     <div className="admin-sidebar-brand">
-      <div className="admin-brand-mark">EC</div>
-
       <div>
         <h2>Express Car Wash</h2>
         <p>ADMINISTRATION</p>

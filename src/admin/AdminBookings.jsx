@@ -4,7 +4,6 @@ import {
   RefreshCw,
   CalendarDays,
   Clock3,
-  CarFront,
   UserRound,
   Phone,
   AlertCircle,
@@ -126,7 +125,6 @@ function formatPaymentStatus(status) {
 export default function AdminBookings() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -153,15 +151,10 @@ export default function AdminBookings() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const loadBookings = useCallback(async (isRefresh = false) => {
+  const loadBookings = useCallback(async () => {
     setError('');
     setSuccess('');
-
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+    setLoading(true);
 
     try {
       const response = await adminApi.getBookings({
@@ -175,7 +168,6 @@ export default function AdminBookings() {
       setError(err.message || 'Unable to load bookings.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, [search, date, status]);
 
@@ -338,13 +330,6 @@ export default function AdminBookings() {
     }
   }
 
-  function clearFilters() {
-    setSearchInput('');
-    setSearch('');
-    setDate('');
-    setStatus('');
-  }
-
   return (
     <section>
       <div className="admin-page-heading">
@@ -357,18 +342,6 @@ export default function AdminBookings() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="admin-secondary-button"
-          onClick={() => loadBookings(true)}
-          disabled={loading || refreshing}
-        >
-          <RefreshCw
-            size={16}
-            className={refreshing ? 'admin-spinner' : ''}
-          />
-          Refresh
-        </button>
       </div>
 
       <div className="admin-booking-filters">
@@ -410,13 +383,6 @@ export default function AdminBookings() {
           ))}
         </select>
 
-        <button
-          type="button"
-          className="admin-clear-filters"
-          onClick={clearFilters}
-        >
-          Clear filters
-        </button>
       </div>
 
       {error && (
@@ -425,7 +391,7 @@ export default function AdminBookings() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={() => loadBookings(true)}
+            onClick={loadBookings}
           >
             Retry
           </button>
@@ -514,7 +480,6 @@ export default function AdminBookings() {
                     <td>
                       <div className="admin-service-cell">
                         <span className="admin-service-vehicle">
-                          <CarFront size={16} />
                           {formatVehicle(booking.vehicle_type)}
                         </span>
 
