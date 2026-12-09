@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowRight,
   CalendarDays,
   Clock3,
   CheckCircle2,
@@ -15,6 +16,7 @@ import {
   UserX,
   Receipt,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
 
 const bookingCards = [
@@ -123,17 +125,11 @@ const formatMoney = (value) =>
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const loadStats = useCallback(async (isRefresh = false) => {
+  const loadStats = useCallback(async () => {
     setError('');
-
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+    setLoading(true);
 
     try {
       const response = await adminApi.getDashboardStats();
@@ -142,45 +138,33 @@ export default function AdminDashboard() {
       setError(err.message || 'Unable to load dashboard statistics.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    loadStats();
+    const timer = setTimeout(loadStats, 0);
+
+    return () => clearTimeout(timer);
   }, [loadStats]);
 
   return (
     <section>
       <div className="admin-page-heading">
         <div>
-          <p className="admin-eyebrow">BUSINESS OVERVIEW</p>
-          <h2>Dashboard Overview</h2>
+          <p className="admin-eyebrow">AT A GLANCE</p>
+          <h2>Business Overview</h2>
           <p className="admin-page-description">
             Monitor bookings, track payments, and understand your
             car wash business performance.
           </p>
         </div>
-
-        <button
-          type="button"
-          className="admin-secondary-button"
-          onClick={() => loadStats(true)}
-          disabled={loading || refreshing}
-        >
-          <RefreshCw
-            size={16}
-            className={refreshing ? 'admin-spinner' : ''}
-          />
-          Refresh
-        </button>
       </div>
 
       {error && (
         <div className="admin-alert admin-alert-error" role="alert">
           <AlertCircle size={18} />
           <span>{error}</span>
-          <button type="button" onClick={() => loadStats(true)}>
+          <button type="button" onClick={loadStats}>
             Retry
           </button>
         </div>
@@ -199,17 +183,15 @@ export default function AdminDashboard() {
                 <p className="admin-eyebrow">FINANCIAL PERFORMANCE</p>
                 <h3>Revenue & Payments</h3>
               </div>
-              <span className="admin-financial-badge">
-                <Banknote size={16} />
-                Kenyan Shillings
-              </span>
             </div>
 
             <div className="admin-stats-grid">
               {financialCards.map(
                 ({ key, label, icon: Icon, color, caption }) => (
                   <article
-                    className="admin-stat-card admin-financial-card"
+                    className={`admin-stat-card admin-financial-card${
+                      key === 'actual_revenue' ? ' admin-featured-card' : ''
+                    }`}
                     key={key}
                   >
                     <div className="admin-stat-top">
@@ -260,48 +242,44 @@ export default function AdminDashboard() {
             </div>
           </section>
 
-          <div className="admin-panel admin-dashboard-note">
-            <div className="admin-note-icon">
-              <CalendarDays size={22} />
-            </div>
+          <div className="admin-dashboard-guidance-grid">
+            <section className="admin-panel admin-dashboard-note">
+              <div className="admin-note-icon">
+                <CalendarDays size={22} />
+              </div>
 
-            <div>
-              <h3>Manage your bookings</h3>
-              <p>
-                Open the Bookings section to review reservations,
-                search customer records, update booking statuses,
-                and manage appointments.
-              </p>
-            </div>
-          </div>
+              <div className="admin-dashboard-note-content">
+                <h3>Keep bookings moving</h3>
+                <p>
+                  Review reservations, update booking statuses, and check
+                  outstanding payment balances.
+                </p>
+                <Link to="/admin/bookings" className="admin-dashboard-action">
+                  Manage bookings
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
 
-          <div className="admin-panel admin-dashboard-note">
-            <div className="admin-note-icon">
-              <Banknote size={22} />
-            </div>
+            <aside className="admin-panel admin-dashboard-note admin-dashboard-finance-note">
+              <div className="admin-note-icon">
+                <Banknote size={22} />
+              </div>
 
-            <div>
-              <h3>Understanding your financial figures</h3>
-              <p>
-                Actual revenue includes recorded successful payments.
-                Potential revenue is an estimate based on non-cancelled
-                bookings. No-show loss is an estimate, not money
-                automatically owed by customers.
-              </p>
-            </div>
+              <div>
+                <h3>About these figures</h3>
+                <p>
+                  Actual revenue includes successful payments recorded as
+                  received. Potential revenue is an estimate; no-show loss
+                  is not automatically owed by customers.
+                </p>
+              </div>
+            </aside>
           </div>
         </>
       ) : (
         <div className="admin-panel">
           <p>Dashboard statistics are unavailable.</p>
-          <button
-            type="button"
-            className="admin-secondary-button"
-            onClick={() => loadStats(true)}
-          >
-            <RefreshCw size={16} />
-            Try again
-          </button>
         </div>
       )}
     </section>

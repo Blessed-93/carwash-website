@@ -136,7 +136,6 @@ onClick={() => setSidebarOpen(false)}
       </button>
 
       <div>
-        <p className="admin-topbar-label">EXPRESS CAR WASH</p>
         <h1>Management Dashboard</h1>
       </div>
 
