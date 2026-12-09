@@ -106,6 +106,12 @@ function getRemainingBalance(booking) {
 }
 
 function getPaymentStatus(booking) {
+  const endpointStatus = String(booking?.payment_status || '').toLowerCase();
+
+  if (['paid', 'partially_paid', 'unpaid'].includes(endpointStatus)) {
+    return endpointStatus;
+  }
+
   if (getRemainingBalance(booking) <= 0) return 'paid';
   if (getTotalPaid(booking) > 0) return 'partially_paid';
   return 'unpaid';
@@ -174,7 +180,11 @@ export default function AdminBookings() {
   }, [search, date, status]);
 
   useEffect(() => {
-    loadBookings();
+    const timer = setTimeout(() => {
+      loadBookings();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [loadBookings]);
 
   async function handleStatusChange(bookingId, newStatus) {

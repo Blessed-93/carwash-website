@@ -813,6 +813,62 @@ font-weight: 750;
 white-space: nowrap;
 }
 
+.admin-booking-payment-breakdown {
+  display: grid;
+  min-width: 150px;
+  gap: 5px;
+}
+
+.admin-booking-payment-breakdown > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-booking-payment-breakdown small {
+  color: #7b899c;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.admin-booking-payment-breakdown strong {
+  color: #34475e;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-payment-cell {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.admin-payment-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.admin-payment-status-badge.paid {
+  color: #14794f;
+  background: #e2f8ed;
+}
+
+.admin-payment-status-badge.partially_paid {
+  color: #9b6410;
+  background: #fff3d7;
+}
+
+.admin-payment-status-badge.unpaid {
+  color: #b52f3d;
+  background: #ffebed;
+}
+
 .admin-status-badge {
 display: inline-flex;
 width: fit-content;

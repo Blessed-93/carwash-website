@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CarFront, Sparkles, Gem } from "lucide-react";
+import { ArrowRight, CarFront, Check, Gem, Sparkles } from "lucide-react";
 import servicesHero from "../assets/services-hero.jpg";
 import apiko2 from "../assets/apiko2.jpg";
 import truck2 from "../assets/truck2.jpg";
@@ -237,17 +237,22 @@ function Services() {
     </p>
 
     <ul className="space-y-3 text-gray-600 mb-8">
-      <li>✓ Exterior wash</li>
-      <li>✓ Wheel cleaning</li>
-      <li>✓ Tyre cleaning</li>
-      <li>✓ Exterior drying</li>
+      {[ "Exterior wash", "Wheel cleaning", "Tyre cleaning", "Exterior drying" ].map((item) => (
+        <li key={item} className="flex items-center gap-3">
+          <Check size={17} strokeWidth={2.5} className="shrink-0 text-blue-600" aria-hidden="true" />
+          <span>{item}</span>
+        </li>
+      ))}
     </ul>
 
     <Link
   to="/booking?service=Basic%20Wash"
   className="mt-auto self-start text-blue-600 font-semibold transition hover:text-blue-800"
 >
-  Book this service →
+  <span className="flex items-center gap-2">
+    Book this service
+    <ArrowRight size={18} aria-hidden="true" />
+  </span>
 </Link>
   </div>
 
@@ -297,17 +302,22 @@ function Services() {
     </p>
 
     <ul className="space-y-3 text-gray-600 mb-8">
-      <li>✓ Everything in Basic Wash</li>
-      <li>✓ Interior vacuuming</li>
-      <li>✓ Dashboard cleaning</li>
-      <li>✓ Interior wipe-down</li>
+      {[ "Everything in Basic Wash", "Interior vacuuming", "Dashboard cleaning", "Interior wipe-down" ].map((item) => (
+        <li key={item} className="flex items-center gap-3">
+          <Check size={17} strokeWidth={2.5} className="shrink-0 text-blue-600" aria-hidden="true" />
+          <span>{item}</span>
+        </li>
+      ))}
     </ul>
 
        <Link
   to="/booking?service=Full%20Wash"
   className="mt-auto self-start text-blue-600 font-semibold transition hover:text-blue-800"
 >
-  Book this service →
+  <span className="flex items-center gap-2">
+    Book this service
+    <ArrowRight size={18} aria-hidden="true" />
+  </span>
 </Link>
   </div>
 
@@ -357,17 +367,22 @@ function Services() {
     </p>
 
     <ul className="space-y-3 text-gray-600 mb-8">
-      <li>✓ Full exterior wash</li>
-      <li>✓ Deep interior cleaning</li>
-      <li>✓ Vacuuming</li>
-      <li>✓ Tyre & wheel treatment</li>
+      {[ "Full exterior wash", "Deep interior cleaning", "Vacuuming", "Tyre & wheel treatment" ].map((item) => (
+        <li key={item} className="flex items-center gap-3">
+          <Check size={17} strokeWidth={2.5} className="shrink-0 text-blue-600" aria-hidden="true" />
+          <span>{item}</span>
+        </li>
+      ))}
     </ul>
 
     <Link
   to="/booking?service=Premium%20Detail"
   className="mt-auto self-start text-blue-600 font-semibold transition hover:text-blue-800"
 >
-  Book this service →
+  <span className="flex items-center gap-2">
+    Book this service
+    <ArrowRight size={18} aria-hidden="true" />
+  </span>
 </Link>
   </div>
 

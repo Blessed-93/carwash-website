@@ -152,7 +152,9 @@ function About() {
 
       {/* Benefit 1 */}
       <div className="flex items-start gap-3">
-        <span className="text-blue-600 font-bold text-xl mt-0.5">✓</span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+          <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+        </span>
 
         <div>
           <h3 className="font-semibold text-gray-900 text-lg mb-1">
@@ -167,7 +169,9 @@ function About() {
 
       {/* Benefit 2 */}
       <div className="flex items-start gap-3">
-        <span className="text-blue-600 font-bold text-xl mt-0.5">✓</span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+          <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+        </span>
 
         <div>
           <h3 className="font-semibold text-gray-900 text-lg mb-1">
@@ -182,7 +186,9 @@ function About() {
 
       {/* Benefit 3 */}
       <div className="flex items-start gap-3">
-        <span className="text-blue-600 font-bold text-xl mt-0.5">✓</span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+          <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+        </span>
 
         <div>
           <h3 className="font-semibold text-gray-900 text-lg mb-1">
@@ -197,7 +203,9 @@ function About() {
 
       {/* Benefit 4 */}
       <div className="flex items-start gap-3">
-        <span className="text-blue-600 font-bold text-xl mt-0.5">✓</span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+          <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+        </span>
 
         <div>
           <h3 className="font-semibold text-gray-900 text-lg mb-1">
@@ -260,7 +268,7 @@ function About() {
 
         <div className="flex gap-1 mb-4" aria-label="5 out of 5 stars">
           {[1, 2, 3, 4, 5].map((star) => (
-            <span key={star} className="text-amber-500 text-lg">★</span>
+            <Star key={star} size={17} fill="currentColor" strokeWidth={1.5} className="text-amber-500" aria-hidden="true" />
           ))}
         </div>
 
@@ -291,7 +299,7 @@ function About() {
 
         <div className="flex gap-1 mb-4" aria-label="5 out of 5 stars">
           {[1, 2, 3, 4].map((star) => (
-            <span key={star} className="text-amber-500 text-lg">★</span>
+            <Star key={star} size={17} fill="currentColor" strokeWidth={1.5} className="text-amber-500" aria-hidden="true" />
           ))}
         </div>
 
@@ -323,7 +331,7 @@ function About() {
 
         <div className="flex gap-1 mb-4" aria-label="5 out of 5 stars">
           {[1, 2, 3, 4, 5].map((star) => (
-            <span key={star} className="text-amber-500 text-lg">★</span>
+            <Star key={star} size={17} fill="currentColor" strokeWidth={1.5} className="text-amber-500" aria-hidden="true" />
           ))}
         </div>
 

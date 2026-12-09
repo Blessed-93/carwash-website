@@ -1,4 +1,4 @@
-import { CarFront, Sparkles, Droplets, Check } from 'lucide-react'
+import { Armchair, CarFront, Check, Paintbrush } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import carwashHero from '../assets/carwash-hero.jpg'
@@ -89,7 +89,7 @@ function Home() {
           <div className="bg-white shadow-sm hover:shadow-xl rounded-lg p-8 text-center border border-gray-200 transition duration-300">
 
             <div className="flex justify-center mb-5">
-              <Sparkles className="w-10 h-10 text-blue-600" />
+              <Armchair className="w-10 h-10 text-blue-600" strokeWidth={1.8} aria-hidden="true" />
             </div>
 
             <h3 className="font-bold text-xl mb-3 text-gray-800">
@@ -107,7 +107,7 @@ function Home() {
           <div className="bg-white shadow-sm hover:shadow-xl rounded-lg p-8 text-center border border-gray-200 transition duration-300">
 
             <div className="flex justify-center mb-5">
-              <Droplets className="w-10 h-10 text-blue-600" />
+              <Paintbrush className="w-10 h-10 text-blue-600" strokeWidth={1.8} aria-hidden="true" />
             </div>
 
             <h3 className="font-bold text-xl mb-3 text-gray-800">
@@ -151,7 +151,7 @@ function Home() {
         {/* Fast Service */}
         <div className="flex gap-4">
           <div className="w-12 h-12 flex-shrink-0 rounded-full bg-blue-100 flex items-center justify-center">
-             <Check className="w-6 h-6 text-blue-600" />
+             <Check className="w-6 h-6 text-blue-600" strokeWidth={2.5} aria-hidden="true" />
           </div>
 
           <div>
@@ -170,7 +170,7 @@ function Home() {
         {/* Quality Cleaning */}
         <div className="flex gap-4">
           <div className="w-12 h-12 flex-shrink-0 rounded-full bg-blue-100 flex items-center justify-center">
-             <Check className="w-6 h-6 text-blue-600" />
+             <Check className="w-6 h-6 text-blue-600" strokeWidth={2.5} aria-hidden="true" />
           </div>
 
           <div>
@@ -189,7 +189,7 @@ function Home() {
         {/* Affordable */}
         <div className="flex gap-4">
           <div className="w-12 h-12 flex-shrink-0 rounded-full bg-blue-100 flex items-center justify-center">
-             <Check className="w-6 h-6 text-blue-600" />
+             <Check className="w-6 h-6 text-blue-600" strokeWidth={2.5} aria-hidden="true" />
           </div>
 
           <div>
@@ -207,7 +207,7 @@ function Home() {
         {/* Reliable */}
         <div className="flex gap-4">
           <div className="w-12 h-12 flex-shrink-0 rounded-full bg-blue-100 flex items-center justify-center">
-             <Check className="w-6 h-6 text-blue-600" />
+             <Check className="w-6 h-6 text-blue-600" strokeWidth={2.5} aria-hidden="true" />
           </div>
 
           <div>
