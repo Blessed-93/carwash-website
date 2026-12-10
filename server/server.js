@@ -953,6 +953,626 @@ app.get('/api/admin/dashboard-stats', requireAdmin, async (req, res) => {
   }
 });
 
+function isValidDashboardDate(value) {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number(value.slice(0, 4)) >= 1900 &&
+    Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
+    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
+  );
+}
+
+function shiftDashboardDate(value, offset) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function shiftDashboardMonth(value, monthOffset) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + monthOffset);
+
+  const lastDay = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+
+  return date.toISOString().slice(0, 10);
+}
+
+function getDashboardDateRange(query) {
+  const period = query.period ?? 'month';
+  const today = getKenyaDateTime().date;
+  const currentYear = Number(today.slice(0, 4));
+  const year =
+    query.year === undefined ? currentYear : Number(query.year);
+
+  if (
+    typeof period !== 'string' ||
+    !['today', 'week', 'month', 'year', 'custom'].includes(period)
+  ) {
+    return { error: 'Choose a valid dashboard reporting period.' };
+  }
+
+  if (
+    query.year !== undefined &&
+    (!/^\d{4}$/.test(String(query.year)) ||
+      !Number.isInteger(year) ||
+      year < 1900 ||
+      year > currentYear + 1)
+  ) {
+    return { error: 'Choose a valid reporting year.' };
+  }
+
+  let startDate;
+  let endDate = today;
+
+  if (period === 'today') {
+    startDate = today;
+  } else if (period === 'week') {
+    const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
+    startDate = shiftDashboardDate(today, -((weekday + 6) % 7));
+  } else if (period === 'month') {
+    startDate = `${today.slice(0, 7)}-01`;
+  } else if (period === 'year') {
+    startDate = `${today.slice(0, 4)}-01-01`;
+  } else {
+    const { startDate: customStart, endDate: customEnd } = query;
+
+    if (!isValidDashboardDate(customStart) || !isValidDashboardDate(customEnd)) {
+      return {
+        error: 'Provide valid custom start and end dates in YYYY-MM-DD format.',
+      };
+    }
+
+    if (customStart > customEnd) {
+      return { error: 'The custom start date must be on or before the end date.' };
+    }
+
+    startDate = customStart;
+    endDate = customEnd;
+  }
+
+  const periodLength =
+    Math.round(
+      (Date.parse(`${endDate}T00:00:00.000Z`) -
+        Date.parse(`${startDate}T00:00:00.000Z`)) /
+        86400000
+    ) + 1;
+  let previousStartDate;
+  let previousEndDate;
+
+  if (period === 'today') {
+    previousStartDate = shiftDashboardDate(startDate, -1);
+    previousEndDate = previousStartDate;
+  } else if (period === 'week') {
+    previousStartDate = shiftDashboardDate(startDate, -7);
+    previousEndDate = shiftDashboardDate(endDate, -7);
+  } else if (period === 'month') {
+    previousStartDate = shiftDashboardMonth(startDate, -1);
+    previousEndDate = shiftDashboardMonth(endDate, -1);
+  } else if (period === 'year') {
+    previousStartDate = shiftDashboardMonth(startDate, -12);
+    previousEndDate = shiftDashboardMonth(endDate, -12);
+  } else {
+    previousEndDate = shiftDashboardDate(startDate, -1);
+    previousStartDate = shiftDashboardDate(
+      previousEndDate,
+      -(periodLength - 1)
+    );
+  }
+
+  return {
+    period,
+    startDate,
+    endDate,
+    previousStartDate,
+    previousEndDate,
+    year,
+    periodLength,
+  };
+}
+
+function getDashboardChange(current, previous) {
+  if (previous === 0) {
+    return current === 0 ? 0 : null;
+  }
+
+  return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
+}
+
+// Aggregated dashboard analytics. Existing dashboard-stats response stays intact.
+app.get('/api/admin/dashboard-analytics', requireAdmin, async (req, res) => {
+  const dateRange = getDashboardDateRange(req.query);
+
+  if (dateRange.error) {
+    return res.status(400).json({
+      status: 'error',
+      message: dateRange.error,
+    });
+  }
+
+  const {
+    period,
+    startDate,
+    endDate,
+    previousStartDate,
+    previousEndDate,
+    year,
+    periodLength,
+  } = dateRange;
+  const dailyBookingTrend = periodLength <= 31;
+
+  try {
+    const [
+      summaryResult,
+      monthlyRevenueResult,
+      bookingTrendResult,
+      paymentPerformanceResult,
+      servicePerformanceResult,
+      bookingStatusResult,
+      recentBookingsResult,
+      recentPaymentsResult,
+      upcomingBookingsResult,
+    ] = await Promise.all([
+      pool.query(
+        `
+          WITH periods AS (
+            SELECT
+              'current'::text AS period,
+              $1::date AS start_date,
+              $2::date AS end_date
+            UNION ALL
+            SELECT
+              'previous',
+              $3::date,
+              $4::date
+          ),
+          paid_by_booking AS (
+            SELECT booking_id, SUM(amount) AS total_paid
+            FROM payments
+            WHERE LOWER(status) = 'successful'
+              AND paid_at IS NOT NULL
+            GROUP BY booking_id
+          ),
+          booking_metrics AS (
+            SELECT
+              ranges.period,
+              COUNT(b.booking_id)::integer AS bookings,
+              COUNT(b.booking_id) FILTER (
+                WHERE LOWER(b.status) = 'completed'
+              )::integer AS completed_washes,
+              COALESCE(
+                SUM(
+                  GREATEST(
+                    b.amount - COALESCE(paid.total_paid, 0),
+                    0
+                  )
+                ) FILTER (WHERE LOWER(b.status) = 'completed'),
+                0
+              ) AS outstanding_balance
+            FROM periods ranges
+            LEFT JOIN bookings b
+              ON b.booking_date BETWEEN ranges.start_date AND ranges.end_date
+            LEFT JOIN paid_by_booking paid
+              ON paid.booking_id = b.booking_id
+            GROUP BY ranges.period
+          ),
+          revenue_metrics AS (
+            SELECT
+              ranges.period,
+              COALESCE(SUM(payment.amount), 0) AS revenue
+            FROM periods ranges
+            LEFT JOIN payments payment
+              ON LOWER(payment.status) = 'successful'
+              AND payment.paid_at IS NOT NULL
+              AND payment.paid_at >= (
+                ranges.start_date::timestamp AT TIME ZONE 'Africa/Nairobi'
+              )
+              AND payment.paid_at < (
+                (ranges.end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi'
+              )
+            GROUP BY ranges.period
+          ),
+          customer_metrics AS (
+            SELECT
+              ranges.period,
+              COUNT(customer.customer_id)::integer AS new_customers
+            FROM periods ranges
+            LEFT JOIN customers customer
+              ON customer.created_at >= (
+                ranges.start_date::timestamp AT TIME ZONE 'Africa/Nairobi'
+              )
+              AND customer.created_at < (
+                (ranges.end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi'
+              )
+            GROUP BY ranges.period
+          )
+          SELECT
+            ranges.period,
+            booking_metrics.bookings,
+            booking_metrics.completed_washes,
+            booking_metrics.outstanding_balance,
+            revenue_metrics.revenue,
+            customer_metrics.new_customers
+          FROM periods ranges
+          INNER JOIN booking_metrics
+            ON booking_metrics.period = ranges.period
+          INNER JOIN revenue_metrics
+            ON revenue_metrics.period = ranges.period
+          INNER JOIN customer_metrics
+            ON customer_metrics.period = ranges.period
+        `,
+        [startDate, endDate, previousStartDate, previousEndDate]
+      ),
+      pool.query(
+        `
+          SELECT
+            EXTRACT(
+              MONTH FROM paid_at AT TIME ZONE 'Africa/Nairobi'
+            )::integer AS month,
+            EXTRACT(
+              YEAR FROM paid_at AT TIME ZONE 'Africa/Nairobi'
+            )::integer AS year,
+            SUM(amount) AS revenue
+          FROM payments
+          WHERE LOWER(status) = 'successful'
+            AND paid_at IS NOT NULL
+            AND paid_at >= (
+              make_date($1::integer - 1, 1, 1)::timestamp
+              AT TIME ZONE 'Africa/Nairobi'
+            )
+            AND paid_at < (
+              make_date($1::integer + 1, 1, 1)::timestamp
+              AT TIME ZONE 'Africa/Nairobi'
+            )
+          GROUP BY year, month
+          ORDER BY year, month
+        `,
+        [year]
+      ),
+      pool.query(
+        `
+          SELECT
+            CASE
+              WHEN $3::boolean THEN booking_date
+              ELSE DATE_TRUNC('month', booking_date)::date
+            END AS bucket,
+            COUNT(*)::integer AS bookings
+          FROM bookings
+          WHERE booking_date BETWEEN $1::date AND $2::date
+          GROUP BY bucket
+          ORDER BY bucket
+        `,
+        [startDate, endDate, dailyBookingTrend]
+      ),
+      pool.query(
+        `
+          WITH paid_by_booking AS (
+            SELECT booking_id, SUM(amount) AS total_paid
+            FROM payments
+            WHERE LOWER(status) = 'successful'
+              AND paid_at IS NOT NULL
+            GROUP BY booking_id
+          ),
+          classified_bookings AS (
+            SELECT
+              CASE
+                WHEN COALESCE(paid.total_paid, 0) >= b.amount
+                  THEN 'fully_paid'
+                WHEN COALESCE(paid.total_paid, 0) > 0
+                  THEN 'partially_paid'
+                ELSE 'unpaid'
+              END AS payment_status
+            FROM bookings b
+            LEFT JOIN paid_by_booking paid
+              ON paid.booking_id = b.booking_id
+            WHERE b.booking_date BETWEEN $1::date AND $2::date
+              AND LOWER(b.status) NOT IN ('cancelled', 'no_show')
+          )
+          SELECT payment_status, COUNT(*)::integer AS bookings
+          FROM classified_bookings
+          GROUP BY payment_status
+        `,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `
+          WITH service_bookings AS (
+            SELECT service_id, COUNT(*)::integer AS bookings
+            FROM bookings
+            WHERE booking_date BETWEEN $1::date AND $2::date
+            GROUP BY service_id
+          ),
+          service_revenue AS (
+            SELECT b.service_id, SUM(payment.amount) AS revenue
+            FROM payments payment
+            INNER JOIN bookings b
+              ON b.booking_id = payment.booking_id
+            WHERE LOWER(payment.status) = 'successful'
+              AND payment.paid_at IS NOT NULL
+              AND payment.paid_at >= (
+                $1::date::timestamp AT TIME ZONE 'Africa/Nairobi'
+              )
+              AND payment.paid_at < (
+                ($2::date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi'
+              )
+            GROUP BY b.service_id
+          ),
+          top_revenue AS (
+            SELECT service_id
+            FROM service_revenue
+            ORDER BY revenue DESC
+            LIMIT 5
+          ),
+          top_bookings AS (
+            SELECT service_id
+            FROM service_bookings
+            ORDER BY bookings DESC
+            LIMIT 5
+          ),
+          selected_services AS (
+            SELECT service_id FROM top_revenue
+            UNION
+            SELECT service_id FROM top_bookings
+          )
+          SELECT
+            service.service_id,
+            service.service_name,
+            service.vehicle_type,
+            COALESCE(service_bookings.bookings, 0)::integer AS bookings,
+            COALESCE(service_revenue.revenue, 0) AS revenue
+          FROM selected_services selected
+          INNER JOIN services service
+            ON service.service_id = selected.service_id
+          LEFT JOIN service_bookings
+            ON service_bookings.service_id = service.service_id
+          LEFT JOIN service_revenue
+            ON service_revenue.service_id = service.service_id
+          ORDER BY revenue DESC, bookings DESC, service.service_name
+        `,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `
+          SELECT LOWER(status) AS status, COUNT(*)::integer AS bookings
+          FROM bookings
+          WHERE booking_date BETWEEN $1::date AND $2::date
+          GROUP BY LOWER(status)
+        `,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `
+          SELECT
+            b.booking_id,
+            b.booking_date,
+            b.booking_time,
+            b.amount,
+            LOWER(b.status) AS status,
+            c.full_name AS customer_name,
+            service.service_name,
+            service.vehicle_type
+          FROM bookings b
+          INNER JOIN customers c
+            ON c.customer_id = b.customer_id
+          INNER JOIN services service
+            ON service.service_id = b.service_id
+          WHERE b.created_at >= (
+            $1::date::timestamp AT TIME ZONE 'Africa/Nairobi'
+          )
+            AND b.created_at < (
+              ($2::date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi'
+            )
+          ORDER BY b.created_at DESC, b.booking_id DESC
+          LIMIT 6
+        `,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `
+          SELECT
+            payment.payment_id,
+            payment.amount,
+            payment.paid_at,
+            customer.full_name AS customer_name,
+            service.service_name,
+            service.vehicle_type
+          FROM payments payment
+          INNER JOIN bookings b
+            ON b.booking_id = payment.booking_id
+          INNER JOIN customers customer
+            ON customer.customer_id = b.customer_id
+          INNER JOIN services service
+            ON service.service_id = b.service_id
+          WHERE LOWER(payment.status) = 'successful'
+            AND payment.paid_at IS NOT NULL
+            AND payment.paid_at >= (
+              $1::date::timestamp AT TIME ZONE 'Africa/Nairobi'
+            )
+            AND payment.paid_at < (
+              ($2::date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi'
+            )
+          ORDER BY payment.paid_at DESC, payment.payment_id DESC
+          LIMIT 6
+        `,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `
+          SELECT
+            b.booking_id,
+            b.booking_date,
+            b.booking_time,
+            b.amount,
+            LOWER(b.status) AS status,
+            customer.full_name AS customer_name,
+            service.service_name,
+            service.vehicle_type
+          FROM bookings b
+          INNER JOIN customers customer
+            ON customer.customer_id = b.customer_id
+          INNER JOIN services service
+            ON service.service_id = b.service_id
+          WHERE b.booking_date >= $1::date
+            AND LOWER(b.status) IN ('pending', 'confirmed')
+          ORDER BY b.booking_date, b.booking_time, b.booking_id
+          LIMIT 5
+        `,
+        [getKenyaDateTime().date]
+      ),
+    ]);
+
+    const summaryRows = new Map(
+      summaryResult.rows.map((row) => [row.period, row])
+    );
+    const current = summaryRows.get('current');
+    const previous = summaryRows.get('previous');
+    const summaryFields = [
+      ['revenue', 'revenue'],
+      ['bookings', 'bookings'],
+      ['completed_washes', 'completed_washes'],
+      ['new_customers', 'new_customers'],
+      ['outstanding_balance', 'outstanding_balance'],
+    ];
+    const summary = Object.fromEntries(
+      summaryFields.map(([key, column]) => {
+        const currentValue = Number(current[column]);
+        const previousValue = Number(previous[column]);
+
+        return [
+          key,
+          {
+            current: currentValue,
+            previous: previousValue,
+            change_percent: getDashboardChange(currentValue, previousValue),
+          },
+        ];
+      })
+    );
+
+    const revenueByMonth = new Map(
+      monthlyRevenueResult.rows.map((row) => [
+        `${row.year}-${row.month}`,
+        Number(row.revenue),
+      ])
+    );
+    const monthlyRevenue = Array.from({ length: 12 }, (_, index) => {
+      const month = index + 1;
+
+      return {
+        month,
+        current_year: revenueByMonth.get(`${year}-${month}`) ?? 0,
+        previous_year: revenueByMonth.get(`${year - 1}-${month}`) ?? 0,
+      };
+    });
+
+    const bookingTrendByDate = new Map(
+      bookingTrendResult.rows.map((row) => [
+        row.bucket.toISOString
+          ? row.bucket.toISOString().slice(0, 10)
+          : String(row.bucket).slice(0, 10),
+        Number(row.bookings),
+      ])
+    );
+    const bookingTrends = [];
+    let trendDate = dailyBookingTrend
+      ? startDate
+      : `${startDate.slice(0, 7)}-01`;
+    const lastTrendDate = dailyBookingTrend
+      ? endDate
+      : `${endDate.slice(0, 7)}-01`;
+
+    while (trendDate <= lastTrendDate) {
+      bookingTrends.push({
+        bucket: trendDate,
+        bookings: bookingTrendByDate.get(trendDate) ?? 0,
+      });
+      trendDate = dailyBookingTrend
+        ? shiftDashboardDate(trendDate, 1)
+        : shiftDashboardDate(
+            `${trendDate.slice(0, 7)}-28`,
+            4
+          ).slice(0, 7) + '-01';
+    }
+
+    const countByStatus = (rows, key) =>
+      new Map(rows.map((row) => [row[key], Number(row.bookings)]));
+    const paymentPerformanceMap = countByStatus(
+      paymentPerformanceResult.rows,
+      'payment_status'
+    );
+    const paymentPerformance = [
+      ['fully_paid', 'Fully paid'],
+      ['partially_paid', 'Partially paid'],
+      ['unpaid', 'Unpaid'],
+    ].map(([status, label]) => ({
+      status,
+      label,
+      bookings: paymentPerformanceMap.get(status) ?? 0,
+    }));
+
+    const bookingStatusMap = countByStatus(bookingStatusResult.rows, 'status');
+    const bookingStatuses = [
+      ['pending', 'Pending'],
+      ['confirmed', 'Confirmed'],
+      ['completed', 'Completed'],
+      ['cancelled', 'Cancelled'],
+      ['no_show', 'No-show'],
+    ].map(([status, label]) => ({
+      status,
+      label,
+      bookings: bookingStatusMap.get(status) ?? 0,
+    }));
+
+    return res.json({
+      status: 'success',
+      period: {
+        key: period,
+        start_date: startDate,
+        end_date: endDate,
+        previous_start_date: previousStartDate,
+        previous_end_date: previousEndDate,
+        year,
+      },
+      summary,
+      monthly_revenue: monthlyRevenue,
+      booking_trends: bookingTrends,
+      payment_performance: paymentPerformance,
+      service_performance: servicePerformanceResult.rows.map((row) => ({
+        service_id: row.service_id,
+        service_name: row.service_name,
+        vehicle_type: row.vehicle_type,
+        bookings: Number(row.bookings),
+        revenue: Number(row.revenue),
+      })),
+      booking_statuses: bookingStatuses,
+      recent_bookings: recentBookingsResult.rows.map((row) => ({
+        ...row,
+        amount: Number(row.amount),
+      })),
+      recent_payments: recentPaymentsResult.rows.map((row) => ({
+        ...row,
+        amount: Number(row.amount),
+      })),
+      upcoming_bookings: upcomingBookingsResult.rows.map((row) => ({
+        ...row,
+        amount: Number(row.amount),
+      })),
+    });
+  } catch (error) {
+    console.error('Error fetching dashboard analytics:', error.message);
+
+    return res.status(500).json({
+      status: 'error',
+      message: 'Unable to retrieve dashboard analytics.',
+    });
+  }
+});
+
 // Home route
 app.get('/', (req, res) => {
   res.json({
